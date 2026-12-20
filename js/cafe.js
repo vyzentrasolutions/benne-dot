@@ -718,6 +718,7 @@ const Cafe = (() => {
     .total { font-size: 13px; font-weight: 700; }
     .token { text-align: center; font-size: 26px; font-weight: 800; letter-spacing: 0.04em; margin: 2px 0 4px; }
     .foot { text-align: center; margin-top: 6px; font-size: 10px; }
+    .credit { margin-top: 4px; font-size: 9px; }
   `;
   }
 
@@ -745,7 +746,7 @@ const Cafe = (() => {
       <div class="right total">Total ₹ ${U.esc(U.money(bill.total))}</div>
       ${pays.map(p => `<div class="right">${U.esc(p.mode)} ${U.esc(U.money(p.amount))}</div>`).join('')}
       ${bill.status === 'Void' ? `<div class="center"><b>VOID</b> — ${U.esc(bill.void_reason || '')}</div>` : ''}
-      <div class="foot">${U.esc(s.receipt_footer || 'Thank you. Visit again.')}${s.upi_id ? `<div>UPI ${U.esc(s.upi_id)}</div>` : ''}</div>`;
+      <div class="foot">${U.esc(s.receipt_footer || 'Thank you. Visit again.')}${s.upi_id ? `<div>UPI ${U.esc(s.upi_id)}</div>` : ''}<div class="credit">Developed by Vyzentrasolutions.in</div></div>`;
   }
 
   function counterSlip(bill, lines) {
@@ -903,6 +904,8 @@ const Cafe = (() => {
     if (bill.status === 'Void') add(slipText('VOID' + (bill.void_reason ? ' - ' + bill.void_reason : '')), 1, 1);
     add(slipText(s.receipt_footer || 'Thank you. Visit again.'), 0, 1);
     if (s.upi_id) add(slipText('UPI ' + s.upi_id), 0, 1, 4);
+    add('Developed by', 0, 1, 4);
+    add('Vyzentrasolutions.in', 0, 1, 4);
     return out;
   }
 

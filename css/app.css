@@ -4,6 +4,7 @@
   --ace-primary: #E36A12;
   --ace-primary-soft: #FFE4CC;
   --bottom-nav-h: 64px;
+  --credit-h: 1.55rem;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --ink: #111827;
   --ink-2: #374151;
@@ -56,12 +57,13 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: var(--ink); letter
 
 /* ───── Login ───── */
 .login-screen {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 1rem 1rem calc(1rem + var(--credit-h));
   background:
     radial-gradient(circle at 15% 20%, rgba(227, 106, 18, 0.18), transparent 40%),
     radial-gradient(circle at 85% 80%, rgba(244, 160, 74, 0.18), transparent 40%),
@@ -911,6 +913,7 @@ body:has(.form-card) .fab-wrap { display: none; }
   .layout-menu,
   .layout-navbar,
   .bottom-nav,
+  .app-credit,
   .fab-wrap,
   .toast-container {
     display: none !important;
@@ -1770,6 +1773,47 @@ body[data-page="pos"] #page-content { padding-top: 0.75rem !important; }
   body[data-page="pos"] .item-tile { min-height: 64px; padding: 0.5rem 0.65rem; }
   body[data-page="pos"] .pos-search { min-height: 40px; }
 }
+/* Developer credit. On a phone it sits just above the tab bar. */
+.app-credit {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1035;
+  margin: 0;
+  height: var(--credit-h);
+  line-height: var(--credit-h);
+  text-align: center;
+  font-size: 0.7rem;
+  color: #8a7568;
+  background: var(--canvas);
+}
+.app-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.login-screen .app-credit { background: transparent; padding-bottom: var(--safe-bottom); height: calc(var(--credit-h) + var(--safe-bottom)); }
+#app-shell .content-wrapper { padding-bottom: var(--credit-h); }
+@media (min-width: 1200px) {
+  #app-shell .app-credit { left: 16.25rem; }
+}
+@media (max-width: 767.98px) {
+  #app-shell .app-credit {
+    bottom: calc(0.6rem + var(--bottom-nav-h) + var(--safe-bottom));
+    background: transparent;
+  }
+  #app-shell .content-wrapper { padding-bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 2.5rem) !important; }
+  body:has(.form-card) #app-shell .app-credit { bottom: var(--safe-bottom); background: var(--canvas); }
+  body:has(.form-card) #app-shell .content-wrapper { padding-bottom: calc(1rem + var(--credit-h)) !important; }
+  body:has(.form-card) .form-card .sticky-save { bottom: var(--credit-h); }
+  body.pos-sheet-open #app-shell .app-credit { display: none; }
+  body[data-page="pos"] .item-grid {
+    margin-bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 1.65rem);
+  }
+  body[data-page="pos"]:has(#pos-bar:not(.d-none)) .item-grid {
+    margin-bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 5.75rem);
+  }
+  .pos-bar { bottom: calc(0.55rem + var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 0.45rem); }
+  .toast-container { bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 0.75rem); }
+}
+
 @keyframes pos-bar-in {
   from { transform: translateY(10px); opacity: 0; }
   to { transform: none; opacity: 1; }
