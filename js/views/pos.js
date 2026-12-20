@@ -341,7 +341,7 @@ Views.pos = {
           <input class="form-control form-control-sm mb-2" id="pos-table" placeholder="Table" maxlength="20" autocomplete="off" enterkeyhint="done">
           <div id="pos-lines"></div>
           <div class="discount-row">
-            <label for="pos-discount">Discount ₹</label>
+            <label for="pos-discount">Extra discount ₹</label>
             <input id="pos-discount" inputmode="decimal" autocomplete="off" enterkeyhint="done">
           </div>
           <div id="pos-totals"></div>
@@ -420,7 +420,10 @@ Views.pos = {
     if (name && document.activeElement !== name) name.value = bill.customer_name || '';
     if (phone && document.activeElement !== phone) phone.value = bill.customer_phone || '';
     const discount = document.getElementById('pos-discount');
-    if (discount && document.activeElement !== discount) discount.value = Number(bill.discount) ? String(bill.discount) : '';
+    if (discount && document.activeElement !== discount) {
+      const extra = Cafe.extraDiscount(bill);
+      discount.value = extra ? String(extra) : '';
+    }
   },
 
   fillLines(bill) {

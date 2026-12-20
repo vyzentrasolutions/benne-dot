@@ -39,6 +39,7 @@ Views.settings = {
               <button class="btn btn-primary" type="submit"><i class="bx bx-save me-1"></i>Save profile</button>
             </div>
           </form>
+          ${this.discountCard()}
           ${this.receiptCard()}
         </div>
         <div class="col-xl-5">
@@ -70,6 +71,10 @@ Views.settings = {
     if (this.unsub) this.unsub();
     this.unsub = Sync.onStatus(() => { if (document.getElementById('sync-card')) this.syncCard(); });
     el.querySelector('#company-form').addEventListener('submit', e => this.saveProfile(e));
+    el.querySelector('#discount-form')?.addEventListener('submit', e => this.saveDiscount(e));
+    el.querySelectorAll('[name="discount-type"]').forEach(input => {
+      input.addEventListener('change', () => this.showDiscountType(el));
+    });
     el.querySelector('#gst-enabled')?.addEventListener('change', e => this.saveGst(e.target));
     el.querySelectorAll('[data-print-flag]').forEach(input => {
       input.addEventListener('change', () => this.saveReceipt(input));
@@ -187,6 +192,78 @@ Views.settings = {
       body = '<p class="small text-muted mb-0">Open the browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>';
     }
     return `<div class="card mb-4"><h5 class="card-header">Install on this device</h5><div class="card-body">${body}</div></div>`;
+  },
+
+  discountCard() {
+    const s = Store.settings();
+    const type = s.discount_type === 'category' ? 'category' : 'group';
+    const cats = Cafe.categories().map(cat => {
+      const key = 'discount_cat_' + cat.id;
+      const value = s[key] != null && s[key] !== '' ? U.esc(s[key]) : '';
+      return `<div class="col-md-6">
+        <label class="form-label" for="disc-${U.esc(cat.id)}">${U.esc(cat.name)} %</label>
+        <input class="form-control" id="disc-${U.esc(cat.id)}" data-discount-cat="${U.esc(cat.id)}" inputmode="decimal" value="${value}" placeholder="0">
+      </div>`;
+    }).join('');
+    return `
+      <form class="card mt-4" id="discount-form">
+        <h5 class="card-header">Discount</h5>
+        <div class="card-body">
+          <p class="text-muted small">The percent is taken off an open bill automatically. A paid bill keeps the discount it was closed with.</p>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="discount-type" id="discount-group" value="group" ${type === 'group' ? 'checked' : ''}>
+            <label class="form-check-label" for="discount-group">Group discount</label>
+            <div class="form-text">One percent off the whole bill.</div>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="radio" name="discount-type" id="discount-category" value="category" ${type === 'category' ? 'checked' : ''}>
+            <label class="form-check-label" for="discount-category">Category discount</label>
+            <div class="form-text">A percent for each menu category.</div>
+          </div>
+          <div id="discount-group-fields" class="${type === 'group' ? '' : 'd-none'}">
+            <label class="form-label" for="discount-group-pct">Discount %</label>
+            <input class="form-control" id="discount-group-pct" inputmode="decimal" value="${s.discount_group_pct != null && s.discount_group_pct !== '' ? U.esc(s.discount_group_pct) : ''}" placeholder="0">
+          </div>
+          <div id="discount-category-fields" class="row g-3 ${type === 'category' ? '' : 'd-none'}">${cats}</div>
+        </div>
+        <div class="card-footer">
+          <button class="btn btn-primary" type="submit">Save discount</button>
+        </div>
+      </form>`;
+  },
+
+  showDiscountType(el) {
+    const type = el.querySelector('[name="discount-type"]:checked')?.value || 'group';
+    el.querySelector('#discount-group-fields')?.classList.toggle('d-none', type !== 'group');
+    el.querySelector('#discount-category-fields')?.classList.toggle('d-none', type !== 'category');
+  },
+
+  readPct(value, label) {
+    const raw = String(value || '').trim();
+    if (!raw) return '0';
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error(label + ' should be between 0 and 100');
+    return String(n);
+  },
+
+  async saveDiscount(e) {
+    e.preventDefault();
+    const form = e.target;
+    const type = form.querySelector('[name="discount-type"]:checked')?.value === 'category' ? 'category' : 'group';
+    try {
+      const prev = { ...Store.settings() };
+      const ops = [['Settings', { id: 'discount_type', key: 'discount_type', value: type }]];
+      ops.push(['Settings', { id: 'discount_group_pct', key: 'discount_group_pct', value: this.readPct(form.querySelector('#discount-group-pct').value, 'Group discount') }]);
+      form.querySelectorAll('[data-discount-cat]').forEach(input => {
+        const key = 'discount_cat_' + input.dataset.discountCat;
+        ops.push(['Settings', { id: key, key, value: this.readPct(input.value, 'Category discount') }]);
+      });
+      await Store.saveMany(ops);
+      await Cafe.repriceDiscounts(prev);
+      UI.toast('Discount saved');
+    } catch (err) {
+      UI.toast(err.message, 'danger');
+    }
   },
 
   receiptCard() {

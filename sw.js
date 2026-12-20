@@ -5,7 +5,7 @@
  * Bump VERSION on every release (together with ?v= in index.html); the old
  * cache is then dropped and open tabs are told a new version is ready.
  */
-const VERSION = '39';
+const VERSION = '40';
 const CACHE = 'benne-app-v' + VERSION;
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

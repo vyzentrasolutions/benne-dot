@@ -215,8 +215,42 @@ const Cafe = (() => {
     return { gross, discount: disc, subtotal: U.round2(total - tax), tax, tax_percent: pct, total };
   }
 
-  function totalsOp(bill, lines) {
-    const t = priceOf(lines, bill.discount);
+  function discountPct(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(100, n);
+  }
+
+  /** Group discount is one percent of the whole bill. Category discount is a percent of each line in that category. */
+  function autoDiscount(lines, settings) {
+    const s = settings || Store.settings();
+    const type = s.discount_type;
+    if (type === 'group') {
+      const gross = U.round2(lines.reduce((sum, l) => sum + U.round2((Number(l.qty) || 0) * (Number(l.rate) || 0)), 0));
+      return U.round2(gross * discountPct(s.discount_group_pct) / 100);
+    }
+    if (type !== 'category') return 0;
+    let disc = 0;
+    lines.forEach(line => {
+      const item = line.menu_item_id ? Store.get('MenuItems', line.menu_item_id) : null;
+      const pct = item && item.category_id ? discountPct(s['discount_cat_' + item.category_id]) : 0;
+      const amount = U.round2((Number(line.qty) || 0) * (Number(line.rate) || 0));
+      disc += U.round2(amount * pct / 100);
+    });
+    return U.round2(disc);
+  }
+
+  function extraDiscount(bill, lines, settings) {
+    const rows = lines || (bill ? itemsFor(bill.id) : []);
+    return U.round2(Math.max(0, (Number(bill && bill.discount) || 0) - autoDiscount(rows, settings)));
+  }
+
+  function priceBill(lines, extra, settings) {
+    return priceOf(lines, U.round2(autoDiscount(lines, settings) + Math.max(0, Number(extra) || 0)));
+  }
+
+  function totalsOp(bill, lines, extra) {
+    const t = priceBill(lines, extra != null ? extra : extraDiscount(bill, lines));
     return ['Bills', {
       id: bill.id,
       discount: t.discount,
@@ -291,7 +325,7 @@ const Cafe = (() => {
     }
     if (!bill) {
       const id = U.uuid();
-      const t = priceOf([{ qty: 1, rate }], 0);
+      const t = priceBill([{ qty: 1, rate, menu_item_id: item.id }], 0);
       const opened = U.nowIso();
       // Set before the save notifies the screen, or the first item paints an empty ticket.
       sessionStorage.setItem('benne_bill', id);
@@ -337,6 +371,7 @@ const Cafe = (() => {
       return id;
     }
     const lines = itemsFor(bill.id);
+    const extra = extraDiscount(bill, lines);
     const existing = lines.find(l => l.menu_item_id === item.id && !String(l.note || '').trim());
     const ops = [];
     let nextLines;
@@ -347,7 +382,7 @@ const Cafe = (() => {
       ops.push(['BillItems', { id: existing.id, qty, amount }]);
     } else {
       const sort = lines.reduce((m, l) => Math.max(m, Number(l.sort) || 0), 0) + 1;
-      nextLines = lines.concat([{ qty: 1, rate }]);
+      nextLines = lines.concat([{ qty: 1, rate, menu_item_id: item.id }]);
       ops.push(['BillItems', {
         id: U.uuid(),
         bill_id: bill.id,
@@ -360,7 +395,7 @@ const Cafe = (() => {
         sort
       }]);
     }
-    ops.push(totalsOp(bill, nextLines));
+    ops.push(totalsOp(bill, nextLines, extra));
     await Store.saveMany(ops);
     return bill.id;
   }
@@ -371,13 +406,15 @@ const Cafe = (() => {
     const bill = Store.get('Bills', line.bill_id);
     if (!bill || bill.status !== 'Open') throw new Error('This bill is closed');
     qty = Math.max(0, U.round2(qty));
-    const lines = itemsFor(bill.id)
+    const before = itemsFor(bill.id);
+    const extra = extraDiscount(bill, before);
+    const lines = before
       .filter(l => l.id !== lineId || qty > 0)
       .map(l => l.id === lineId ? { ...l, qty, amount: U.round2(qty * Number(l.rate)) } : l);
     const ops = [qty > 0
       ? ['BillItems', { id: lineId, qty, amount: U.round2(qty * Number(line.rate)) }]
       : ['BillItems', { id: lineId, is_deleted: true }]];
-    ops.push(totalsOp(bill, lines));
+    ops.push(totalsOp(bill, lines, extra));
     await Store.saveMany(ops);
   }
 
@@ -399,9 +436,11 @@ const Cafe = (() => {
       customer_name: patch.customer_name != null ? String(patch.customer_name).trim() : String(bill.customer_name || ''),
       customer_phone: phone,
       notes: patch.notes != null ? String(patch.notes).trim() : String(bill.notes || ''),
-      discount: patch.discount != null ? patch.discount : bill.discount
+      discount: patch.discount != null ? patch.discount : null
     };
-    const t = priceOf(itemsFor(bill.id), next.discount);
+    const lines = itemsFor(bill.id);
+    const extra = next.discount != null ? Math.max(0, U.round2(next.discount)) : extraDiscount(bill, lines);
+    const t = priceBill(lines, extra);
     await Store.save('Bills', { id: bill.id, ...next, discount: t.discount, subtotal: t.subtotal, tax: t.tax, tax_percent: t.tax_percent, total: t.total });
   }
 
@@ -511,6 +550,24 @@ const Cafe = (() => {
       discount: U.round2(discount),
       taken: U.round2(taken)
     };
+  }
+
+  /** Open bills pick up a new discount percent. A paid bill keeps the discount it closed with. */
+  async function repriceDiscounts(prev) {
+    const ops = Store.list('Bills').filter(bill => bill.status === 'Open').map(bill => {
+      const lines = itemsFor(bill.id);
+      const extra = extraDiscount(bill, lines, prev);
+      const t = priceBill(lines, extra);
+      return ['Bills', {
+        id: bill.id,
+        discount: t.discount,
+        subtotal: t.subtotal,
+        tax: t.tax,
+        tax_percent: t.tax_percent,
+        total: t.total
+      }];
+    });
+    if (ops.length) await Store.saveMany(ops);
   }
 
   /** The open bill picks up a GST change before the next item is added. */
@@ -1225,7 +1282,7 @@ const Cafe = (() => {
     SERVICES, PAY_MODES, EXPENSE_CATEGORIES,
     isOn, gstOn, taxPercent, deviceCode, setDeviceCode, nextBillNo, tokenLabel,
     SESSIONS, sessionOf, currentSession, sessionReport, printSession, repriceOpen,
-    categories, menuItems, itemsFor, paymentsFor, paidSum, priceOf, due,
+    categories, menuItems, itemsFor, paymentsFor, paidSum, priceOf, extraDiscount, repriceDiscounts, due,
     current, resume, addItem, setQty, setNote, updateBill, discard, isCovered, closeCoveredBills, dietMark,
     takePayment, voidPayment, voidBill, dayBills, dayFigures, prepareSync, markResynced, clearTrialBills, ensureSetup,
     qtyLabel, receiptPrefs, printerApp, printerSlots, choosePrinter, forgetPrinter, printBill
