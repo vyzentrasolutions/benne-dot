@@ -1808,10 +1808,12 @@ body[data-page="pos"] #page-content { padding-top: 0.75rem !important; }
     margin-bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 1.65rem);
   }
   body[data-page="pos"]:has(#pos-bar:not(.d-none)) .item-grid {
-    margin-bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 5.75rem);
+    margin-bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 7.25rem);
   }
   .pos-bar { bottom: calc(0.55rem + var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 0.45rem); }
   .toast-container { bottom: calc(var(--credit-h) + var(--bottom-nav-h) + var(--safe-bottom) + 0.75rem); }
+  /* The POS already leaves room above the tab bar. Extra padding here shrinks the menu. */
+  body[data-page="pos"] #app-shell .content-wrapper { padding-bottom: 0 !important; }
 }
 
 @keyframes pos-bar-in {
