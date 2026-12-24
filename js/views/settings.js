@@ -284,7 +284,7 @@ Views.settings = {
             ${[['thermer', 'Paired printer'], ['rawbt', 'RawBT'], ['ask', 'Ask each time']].map(([value, label]) =>
               `<option value="${value}" ${Cafe.printerApp() === value ? 'selected' : ''}>${label}</option>`).join('')}
           </select>
-          <div class="form-text mb-3">Paired printer sends the bill straight to the printers. RawBT and Ask each time hand it to another app.</div>
+          <div class="form-text mb-3">Paired printer sends the bill straight to the printers. Print reconnects a saved printer. Choose is for the first time, or when Print asks for the printer again. RawBT and Ask each time hand it to another app.</div>
           <div id="bt-printers" class="${Cafe.printerApp() === 'thermer' ? '' : 'd-none'}">
             ${Cafe.printerSlots().map(slot => `
               <div class="d-flex justify-content-between align-items-center gap-2 mb-3">

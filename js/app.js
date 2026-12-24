@@ -39,6 +39,7 @@ const App = (() => {
     if (!hash || hash === '#/' || hash === '#/home') history.replaceState(null, '', '#/pos');
     UI.route();
     UI.updateBadges();
+    Cafe.restorePrinters();
   }
 
   async function enterLocal() {
